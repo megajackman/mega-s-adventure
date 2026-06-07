@@ -2,9 +2,25 @@
 import pygame
 import os
 import time
+import sqlite3
+#important stuff idk but you must do it
+conn = sqlite3.connect("thebestdatabaseever.db")
+cursor = conn.cursor()
+
+# Create save_data table if it doesn't exist
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS save_data (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    x_pos INTEGER,
+    y_pos INTEGER
+)
+""")
+conn.commit()
+
 
 attack_ID = 0  
 menu_on = False
+menu_id = 1
 talking_ID = 0
 stun = False
 
@@ -18,7 +34,7 @@ fps = 60
 
 lastmove = 1
 # Music setup
-no_music = False
+no_music = True
 pygame.mixer.music.load("megaworld.mp3")
 if not no_music:
     pygame.mixer.music.play(-1)
@@ -122,7 +138,7 @@ badguy_spawns = [(400, 400), (800, 500),
                  (-150, -1800), (50, -1800)]
 tree_spawns = [
     (1200, 300), 
-    (-250, -2000), (-250, -2100), (-350, -2100), (100, -2100), (150, -100), (200, -2100), (300, -2100), (400, -2100), (500, -2100), (600, -2100), (-350, -2000), (-450, -2000), (-550, -2000), (-650, -2000),
+    (-250, -2000), (-250, -2100), (-350, -2100), (-450, -2100), (-550, -2100), (-650, -2100), (100, -2100), (150, -100), (200, -2100), (300, -2100), (400, -2100), (500, -2100), (600, -2100), (700, -2100), (-350, -2000), (-450, -2000), (-550, -2000), (-650, -2000), (-750, -2100), (-850, -2100), (-950, -2100), (-1050, -2100),
     (-750, -2000), (-850, -2000), (-950, -2000), (-1050, -2000), (-1150, -2000), (-1250, -2000), (-1350, -2000), (-1450, -2000), (-1500, -2000),
     (2500, -2000), (2500, -1900), (2500, -1800), (2500, -1700), (2500, -1600), (2500, -1500), (2500, -1400), (2500, -1300), (2500, -1200), (2500, -1100),
     (2500, -1000), (2500, -900), (2500, -800), (2500, -700), (2500, -600), (2500, -500), (2500, -400), (2500, -300), (2500, -200), (2500, -100), (2500, 0), (2500, 100),
@@ -130,7 +146,7 @@ tree_spawns = [
     (2500, 1200), (2500, 1300), (2500, 1400), (2500, 1500), (2500, 1600), (2500, 1700), (2500, 1800), (2500, 1900), (2500, 2000), (100, -2000), (200, -2000),
     (300, -2000), (400, -2000), (500, -2000), (600, -2000), (700, -2000), (800, -2000), (900, -2000), (1000, -2000), (1100, -2000), (1200, -2000), (1300, -2000), (1400, -2000),
     (1500, -2000), (1600, -2000), (1700, -2000), (1800, -2000), (1900, -2000), (2000, -2000), (2100, -2000), (2200, -2000), (2300, -2000), (2400, -2000), (2500, -2000), (2600, -2000),
-    (2500, -2000)
+    (2500, -2000), (2600, -2000), (2700, -2000)
 ]
 
 # Tree setup
@@ -362,7 +378,20 @@ class player(pygame.sprite.Sprite):
             self.current_image = self.image
     
 
-player_sprite = player(300, 300)
+# Load saved position from database
+# Check if P key is held to reset spawn to 300, 300
+keys_at_start = pygame.key.get_pressed()
+if keys_at_start[pygame.K_p]:
+    spawn_x, spawn_y = 300, 300
+else:
+    cursor.execute("SELECT x_pos, y_pos FROM save_data LIMIT 1")
+    result = cursor.fetchone()
+    if result:
+        spawn_x, spawn_y = result
+    else:
+        spawn_x, spawn_y = 300, 300
+
+player_sprite = player(spawn_x, spawn_y)
 player = pygame.sprite.Group(player_sprite)
 
 # hitbox setup
@@ -389,7 +418,8 @@ title_screen = pygame.transform.scale(title_screen, (800, 600))
 
 button_1 = pygame.Rect(0, 0, 50, 50)
 button_2 = pygame.Rect(0, 0, 50, 50)
-button_3 = pygame.Rect(0, 0, 50, 50)
+button_3 = pygame.Rect(0, 0, 200, 50)
+button_4 = pygame.Rect(0, 0, 50, 50)
 
 clock = pygame.time.Clock()
 menu = True
@@ -441,13 +471,19 @@ while run:
             if menu_open:
                 b1_rect = button_1.move(125, 125)
                 b2_rect = button_2.move(200, 125)
-                b3_rect = button_3.move(575, 425)
+                b3_rect = button_3.move(125, 425)
+                b4_rect = button_4.move(110, 110)
                 if b1_rect.collidepoint(mouse_x, mouse_y):
-                    attack_ID = 0
+                    menu_id = 2
                 if b2_rect.collidepoint(mouse_x, mouse_y):
-                    attack_ID = 1
+                    pass
                 if b3_rect.collidepoint(mouse_x, mouse_y):
-                 health = 4 #change latter this is a test lol-mega ps f*** u mega stop working so hard and getting burnt out:)
+                 if menu_id == 2:
+                     attack_ID = 0
+                elif menu_id == 3:
+                    attack_ID =2
+                if b4_rect.collidepoint(mouse_x, mouse_y):
+                   menu_id = 1
 
 
         if event.type == pygame.KEYDOWN:
@@ -474,6 +510,12 @@ while run:
     prev_x, prev_y = player_sprite.rect.x, player_sprite.rect.y
     moving = False
 
+    # apply sprint speed before movement so it takes effect immediately
+    if keys[pygame.K_LSHIFT]:
+        player_sprite.speed = 5 if stun else 20
+    else:
+        player_sprite.speed = 5 if stun else 10
+
     # apply movement (may change both x and y)
     if keys[pygame.K_w] or keys[pygame.K_UP]:
         player_sprite.moveup(now)
@@ -492,21 +534,28 @@ while run:
         moving = True
         lastmove = 4
 
-
     # compute movement delta for axis resolution
     dx = player_sprite.rect.x - prev_x
     dy = player_sprite.rect.y - prev_y
 
-    if keys[pygame.K_LSHIFT]:
-        if stun :
-            player_sprite.speed = 5
-        else:
-          player_sprite.speed = 20
-    else:
-         if stun :
-            player_sprite.speed = 5
-         else:
-           player_sprite.speed = 10
+    def collides_with_obstacles(rect):
+        for tree_rect in tree_rects:
+            if tree_rect.colliderect(rect):
+                return True
+        for h in houses:
+            if h.rect.colliderect(rect):
+                return True
+        return False
+
+    if dx != 0:
+        player_sprite.rect.x = prev_x + dx
+        if collides_with_obstacles(player_sprite.rect):
+            player_sprite.rect.x = prev_x
+
+    if dy != 0:
+        player_sprite.rect.y = prev_y + dy
+        if collides_with_obstacles(player_sprite.rect):
+            player_sprite.rect.y = prev_y
 
     # Set to idle if not moving and not attacking
     if not moving and not player_sprite.attacking:
@@ -674,15 +723,29 @@ while run:
         draw_rect = menu_real.move(100, 100)
         pygame.draw.rect(screen, (50, 50, 50), draw_rect)
         pygame.draw.rect(screen, (200, 200, 200), draw_rect, 3)
+    if menu_open and menu_id == 1:
         pygame.draw.rect(screen, (150, 150, 150), button_1.move(125, 125))
         pygame.draw.rect(screen, (150, 150, 150), button_2.move(200, 125))
-        pygame.draw.rect(screen, (150, 150, 150), button_3.move(575, 425))
+    if menu_id == 2 and menu_open == True: 
+        pygame.draw.rect(screen, (150, 150, 150), button_3.move(125, 425))
+        pygame.draw.rect(screen, (150, 150, 150), button_4.move(110, 110))
     if debug:
      print(f"Mega's position → X: {player_sprite.rect.x}  Y: {player_sprite.rect.y}")
 
     block2_rect.y = player_sprite.rect.y
 
     pygame.display.update()
+
     clock.tick(fps)
 
+try:
+    cursor.execute("DELETE FROM save_data")
+    cursor.execute(""" 
+    INSERT INTO save_data (x_pos, y_pos)
+    VALUES (?, ?);
+    """, (int(player_sprite.rect.x), int(player_sprite.rect.y)))
+    conn.commit()
+    print("Player position saved!")
+finally:
+    conn.close()
 pygame.quit()
