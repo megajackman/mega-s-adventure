@@ -12,7 +12,9 @@ cursor.execute("""
 CREATE TABLE IF NOT EXISTS save_data (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     x_pos INTEGER,
-    y_pos INTEGER
+    y_pos INTEGER,
+    scrap INTEGER,
+    unlock_knife BOOLEAN
 )
 """)
 conn.commit()
@@ -23,10 +25,13 @@ menu_on = False
 menu_id = 1
 talking_ID = 0
 stun = False
-
+unlock_knife = False
+scrap = 0
 attacking = False
 
 pygame.init()
+pygame.font.init()
+font = pygame.font.SysFont('Arial', 30)
 debug = True
 mouse_debug = False
 # Frame rate setup
@@ -135,7 +140,8 @@ newsuperupland = pygame.transform.scale(newsuperupland, (2000, 2000))
 badguy_spawns = [(400, 400), (800, 500),
                  (-500, 400), (0, 600),
                  (-300, 600), (20, -600),
-                 (-150, -1800), (50, -1800)]
+                 (-150, -1800), (50, -1800), (60, -2200),
+                 (-170, -2200)]
 tree_spawns = [
     (1200, 300), 
     (-250, -2000), (-250, -2100), (-350, -2100), (-450, -2100), (-550, -2100), (-650, -2100), (100, -2100), (150, -100), (200, -2100), (300, -2100), (400, -2100), (500, -2100), (600, -2100), (700, -2100), (-350, -2000), (-450, -2000), (-550, -2000), (-650, -2000), (-750, -2100), (-850, -2100), (-950, -2100), (-1050, -2100),
@@ -384,10 +390,14 @@ keys_at_start = pygame.key.get_pressed()
 if keys_at_start[pygame.K_p]:
     spawn_x, spawn_y = 300, 300
 else:
-    cursor.execute("SELECT x_pos, y_pos FROM save_data LIMIT 1")
+    cursor.execute("SELECT x_pos, y_pos, scrap, unlock_knife FROM save_data LIMIT 1")
     result = cursor.fetchone()
     if result:
-        spawn_x, spawn_y = result
+        spawn_x, spawn_y, scrap_val, unlock_val = result
+        spawn_x = int(spawn_x) if spawn_x is not None else 300
+        spawn_y = int(spawn_y) if spawn_y is not None else 300
+        scrap = int(scrap_val) if scrap_val is not None else 0
+        unlock_knife = bool(int(unlock_val)) if unlock_val is not None else False
     else:
         spawn_x, spawn_y = 300, 300
 
@@ -466,6 +476,8 @@ while run:
             mouse_hitbox_timer = time.time()
             if menu2_rect.collidepoint(mouse_x, mouse_y):
                 menu_open = not menu_open
+                if menu_open:
+                    menu_id = 1
             # when menu is open the buttons are drawn with an offset; use the
             # same moved rects for collision checks so clicks register correctly
             if menu_open:
@@ -476,12 +488,15 @@ while run:
                 if b1_rect.collidepoint(mouse_x, mouse_y):
                     menu_id = 2
                 if b2_rect.collidepoint(mouse_x, mouse_y):
-                    pass
+                    menu_id = 3
                 if b3_rect.collidepoint(mouse_x, mouse_y):
                  if menu_id == 2:
                      attack_ID = 0
                 elif menu_id == 3:
-                    attack_ID =2
+                    if unlock_knife == True:
+                        attack_ID =2
+                    elif scrap == 250 or scrap > 250:
+                        unlcok_knife = True
                 if b4_rect.collidepoint(mouse_x, mouse_y):
                    menu_id = 1
 
@@ -575,34 +590,52 @@ while run:
         if block_rect.colliderect(bad.rect) and bad.rect.x == 400 and bad.rect.y == 400:
             badguys.remove(bad)
             badguy_list.remove(bad)
+            scrap += 50
             break
         if block_rect.colliderect(bad.rect) and bad.rect.x == 800 and bad.rect.y == 500:
             badguys.remove(bad)
             badguy_list.remove(bad)
+            scrap += 50
             break
         if block_rect.colliderect(bad.rect) and bad.rect.x == -500 and bad.rect.y == 400:
             badguys.remove(bad)
             badguy_list.remove(bad)
+            scrap += 50
             break
         if block_rect.colliderect(bad.rect) and bad.rect.x == 0 and bad.rect.y == 600:
             badguys.remove(bad)
             badguy_list.remove(bad)
+            scrap += 50
             break
         if block_rect.colliderect(bad.rect) and bad.rect.x == -300 and bad.rect.y == 600:
             badguys.remove(bad)
             badguy_list.remove(bad)
+            scrap += 50
             break
         if block_rect.colliderect(bad.rect) and bad.rect.x == 20 and bad.rect.y == -600:
             badguys.remove(bad)
             badguy_list.remove(bad)
+            scrap += 50
             break
         if block_rect.colliderect(bad.rect) and bad.rect.x == -150 and bad.rect.y == -1800:
             badguys.remove(bad)
             badguy_list.remove(bad)
+            scrap += 50
             break
         if block_rect.colliderect(bad.rect) and bad.rect.x == 50 and bad.rect.y == -1800:
             badguys.remove(bad)
             badguy_list.remove(bad)
+            scrap += 50
+            break
+        if block_rect.colliderect(bad.rect) and bad.rect.x == 60 and bad.rect.y == -2200:
+            badguys.remove(bad)
+            badguy_list.remove(bad)
+            scrap += 50
+            break
+        if block_rect.colliderect(bad.rect) and bad.rect.x == -170 and bad.rect.y == -2200:
+            badguys.remove(bad)
+            badguy_list.remove(bad)
+            scrap += 50
             break
 
     for h in heals[:]:
@@ -719,6 +752,8 @@ while run:
 
     screen.blit(megaicon, (0, 0))
     screen.blit(menu2, (700, -17))
+    text_surface = font.render(f"Scrap: {scrap}", True, (0, 0, 0))
+    screen.blit(text_surface, (350, 20))
     if menu_open:
         draw_rect = menu_real.move(100, 100)
         pygame.draw.rect(screen, (50, 50, 50), draw_rect)
@@ -741,9 +776,9 @@ while run:
 try:
     cursor.execute("DELETE FROM save_data")
     cursor.execute(""" 
-    INSERT INTO save_data (x_pos, y_pos)
-    VALUES (?, ?);
-    """, (int(player_sprite.rect.x), int(player_sprite.rect.y)))
+    INSERT INTO save_data (x_pos, y_pos, scrap, unlock_knife)
+    VALUES (?, ?, ?, ?);
+    """, (int(player_sprite.rect.x), int(player_sprite.rect.y), int(scrap), int(unlock_knife)))
     conn.commit()
     print("Player position saved!")
 finally:
