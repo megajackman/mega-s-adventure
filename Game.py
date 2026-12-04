@@ -185,6 +185,50 @@ for x, y in badguy_spawns:
     bg = badguy(x, y)
     badguys.add(bg)
     badguy_list.append(bg)
+
+# Turret setup
+class turret(pygame.sprite.Sprite):
+    def __init__(self, x, y):
+        super().__init__()
+        self.image = pygame.Surface((60, 60), pygame.SRCALPHA)
+        pygame.draw.rect(self.image, (220, 220, 0), (10, 10, 40, 40))
+        pygame.draw.rect(self.image, (255, 255, 0), (8, 8, 44, 44), 3)
+        self.rect = self.image.get_rect(topleft=(x, y))
+        self.range_rect = pygame.Rect(x - 150, y - 150, 300, 300)
+        self.fire_interval = random.randint(3000, 6000)
+        self.next_fire_time = pygame.time.get_ticks() + self.fire_interval
+
+    def try_fire(self, player_rect, now):
+        if self.range_rect.colliderect(player_rect) and now >= self.next_fire_time:
+            bullets.append(bullet(self.rect.centerx, self.rect.centery, player_rect.center))
+            self.next_fire_time = now + random.randint(3000, 6000)
+
+class bullet(pygame.sprite.Sprite):
+    def __init__(self, x, y, target_center):
+        super().__init__()
+        self.image = pygame.Surface((12, 12), pygame.SRCALPHA)
+        pygame.draw.circle(self.image, (255, 255, 0), (6, 6), 6)
+        self.rect = self.image.get_rect(center=(x, y))
+        self.speed = 8
+        dx = target_center[0] - x
+        dy = target_center[1] - y
+        distance = max(1, (dx ** 2 + dy ** 2) ** 0.5)
+        self.vx = (dx / distance) * self.speed
+        self.vy = (dy / distance) * self.speed
+
+    def update(self):
+        self.rect.x += self.vx
+        self.rect.y += self.vy
+
+
+turret_spawns = [(900, 300), (1400, 1200)]
+turret_list = []
+for x, y in turret_spawns:
+    turret_sprite = turret(x, y)
+    turret_list.append(turret_sprite)
+
+bullets = []
+
 # npc setup
 npc_group = pygame.sprite.Group()
 npc_list = []
@@ -215,7 +259,7 @@ class player(pygame.sprite.Sprite):
         self.last_walk_update = pygame.time.get_ticks()
         self.facing_left = False
 
-        # walking frames
+        # walking frames how works by cycling through the list of frames based on a cooldown timer
         self.walk_frames = [
             pygame.transform.scale(pygame.image.load("playerwalk1.png"), (100, 100)),
             pygame.transform.scale(pygame.image.load("playerwalk2.png"), (100, 100)),
@@ -243,6 +287,7 @@ class player(pygame.sprite.Sprite):
             pygame.transform.scale(pygame.image.load("playerattackL2.png"), (100, 100)),
             pygame.transform.scale(pygame.image.load("playerattackL3.png"), (100, 100)),
         ]
+        #these are fliped
         self.attack_right = [
             pygame.transform.scale(pygame.image.load("playerattackR1.png"), (100, 100)),
             pygame.transform.scale(pygame.image.load("playerattackR2.png"), (100, 100)),
